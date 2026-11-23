@@ -23,10 +23,8 @@ const Header: React.FC<HeaderProps> = ({ isMenuOpen, onMenuClick, onScrollToAbou
           </h1>
           <nav className="hidden md:flex space-x-6 items-center">
             <button onClick={onScrollToAbout} className="text-white hover:text-red-500 transition-colors uppercase font-semibold">Um</button>
-            {isAdmin ? (
+            {isAdmin && (
               <button onClick={onAdminLogoutClick} className="text-white hover:text-red-500 transition-colors uppercase font-semibold">Útskrá</button>
-            ) : (
-              <button onClick={onAdminLoginClick} className="text-white hover:text-red-500 transition-colors uppercase font-semibold">Stjórnandi</button>
             )}
             <button onClick={toggleSnow} className="text-white hover:text-red-500 transition-colors">
               {isSnowing ? <SnowflakeIcon /> : <SnowflakeOffIcon />}
