@@ -1,13 +1,10 @@
-// Fix: Replaced placeholder content with a fully functional App component.
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import Header from './components/Header';
 import Hero from './components/Hero';
 import MovieGrid from './components/MovieGrid';
 import About from './components/About';
 import Footer from './components/Footer';
 import MovieDetailModal from './components/MovieDetailModal';
-import AdminLoginModal from './components/AdminLoginModal';
-import AdminPanel from './components/AdminPanel';
 import Snowfall from './components/Snowfall';
 import { Movie, Genre } from './types';
 
@@ -67,31 +64,12 @@ const App: React.FC = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSnowing, setIsSnowing] = useState(true); // Snow is on by default
   const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null);
-  const [showAdminLogin, setShowAdminLogin] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [heroMovie, setHeroMovie] = useState<Movie>(initialHeroMovie);
-
-  useEffect(() => {
-    const savedHeroUrl = localStorage.getItem('heroImageUrl');
-    if (savedHeroUrl) {
-      setHeroMovie(prevMovie => ({ ...prevMovie, heroImageUrl: savedHeroUrl }));
-    }
-  }, []);
 
   const aboutRef = useRef<HTMLDivElement>(null);
   const movieGridRef = useRef<HTMLDivElement>(null);
-  
-  // Combine the hero movie with the other grid movies
-  const allMoviesForGrid = [heroMovie, ...gridMovies];
 
-  const handleHeroImageChange = (url: string) => {
-    if (url) {
-      setHeroMovie(prev => ({ ...prev, heroImageUrl: url }));
-    } else {
-      // Revert to default if URL is empty
-      setHeroMovie(prev => ({ ...prev, heroImageUrl: initialHeroMovie.heroImageUrl }));
-    }
-  };
+  // Combine the hero movie with the other grid movies
+  const allMoviesForGrid = [initialHeroMovie, ...gridMovies];
 
   const toggleSnow = () => {
     setIsSnowing(prev => !prev);
@@ -114,24 +92,6 @@ const App: React.FC = () => {
     setSelectedMovie(null);
   };
 
-  const handleAdminLoginClick = () => {
-    setShowAdminLogin(true);
-    setIsMenuOpen(false);
-  };
-
-  const handleAdminLogin = (success: boolean) => {
-    if (success) {
-      setIsAdmin(true);
-      setShowAdminLogin(false);
-    } else {
-      alert('Wrong username or password');
-    }
-  };
-
-  const handleAdminLogout = () => {
-    setIsAdmin(false);
-  };
-
   return (
     <div className="bg-white dark:bg-black text-black dark:text-white">
       <Snowfall isVisible={isSnowing} />
@@ -139,22 +99,16 @@ const App: React.FC = () => {
         isMenuOpen={isMenuOpen}
         onMenuClick={() => setIsMenuOpen(!isMenuOpen)}
         onScrollToAbout={handleScrollToAbout}
-        onAdminLoginClick={handleAdminLoginClick}
         isSnowing={isSnowing}
         toggleSnow={toggleSnow}
-        isAdmin={isAdmin}
-        onAdminLogoutClick={handleAdminLogout}
       />
       <main>
-        <Hero movie={heroMovie} onScrollToGrid={handleScrollToGrid} />
-        <MovieGrid ref={movieGridRef} movies={allMoviesForGrid} onSelectMovie={handleSelectMovie} isAdmin={isAdmin} />
-        {isAdmin && <AdminPanel onLogout={handleAdminLogout} onHeroImageChange={handleHeroImageChange} />}
-        {/* Fix: Corrected ref passing syntax for forwardRef component. */}
+        <Hero movie={initialHeroMovie} onScrollToGrid={handleScrollToGrid} />
+        <MovieGrid ref={movieGridRef} movies={allMoviesForGrid} onSelectMovie={handleSelectMovie} />
         <About ref={aboutRef} />
       </main>
-      <Footer isAdmin={isAdmin} />
+      <Footer />
       {selectedMovie && <MovieDetailModal movie={selectedMovie} onClose={handleCloseModal} />}
-      {showAdminLogin && <AdminLoginModal onClose={() => setShowAdminLogin(false)} onLogin={handleAdminLogin} />}
     </div>
   );
 };

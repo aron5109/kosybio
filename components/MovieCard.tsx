@@ -1,25 +1,18 @@
 import React from 'react';
 import { Movie } from '../types';
-import { EditIcon } from './icons';
 
 interface MovieCardProps {
   movie: Movie;
   onSelectMovie: (movie: Movie) => void;
-  isAdmin: boolean;
 }
 
-const MovieCard: React.FC<MovieCardProps> = ({ movie, onSelectMovie, isAdmin }) => {
+const MovieCard: React.FC<MovieCardProps> = ({ movie, onSelectMovie }) => {
   return (
     <div 
       className="group relative overflow-hidden border-2 border-neutral-200 dark:border-neutral-800 cursor-pointer"
       onClick={() => onSelectMovie(movie)}
     >
-      {isAdmin && (
-        <div className="absolute top-2 right-2 bg-red-600 p-2 rounded-full z-20 text-white">
-          <EditIcon />
-        </div>
-      )}
-      <img 
+      <img
         src={movie.posterUrl} 
         alt={`Poster for ${movie.title}`} 
         className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"

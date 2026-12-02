@@ -5,12 +5,11 @@ import MovieCard from './MovieCard';
 interface MovieGridProps {
   movies: Movie[];
   onSelectMovie: (movie: Movie) => void;
-  isAdmin: boolean;
 }
 
 const allGenres = Object.values(Genre);
 
-const MovieGrid = React.forwardRef<HTMLDivElement, MovieGridProps>(({ movies, onSelectMovie, isAdmin }, ref) => {
+const MovieGrid = React.forwardRef<HTMLDivElement, MovieGridProps>(({ movies, onSelectMovie }, ref) => {
   const [activeGenre, setActiveGenre] = useState<Genre>(Genre.All);
 
   const filteredMovies = activeGenre === Genre.All 
@@ -37,7 +36,7 @@ const MovieGrid = React.forwardRef<HTMLDivElement, MovieGridProps>(({ movies, on
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
           {filteredMovies.map(movie => (
-            <MovieCard key={movie.id} movie={movie} onSelectMovie={onSelectMovie} isAdmin={isAdmin} />
+            <MovieCard key={movie.id} movie={movie} onSelectMovie={onSelectMovie} />
           ))}
         </div>
       </div>
