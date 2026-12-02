@@ -7,7 +7,66 @@ interface MovieDetailModalProps {
   onClose: () => void;
 }
 
-const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbwKQAopDOkmibPqL6WwuJpUHAdmoqH_hejd97NE-uScXEjMUFU1AiSGAiXzuaB90ss-/exec';
+// Google Apps Script web app sem vistar skráningar í Google Sheet.
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbwKQAopDOkmibPqL6WwuJpUHAdmoqH_hejd97NE-uScXEjMUFU1AiSGAiXzuaB90ss-/exec';
+
+const REQUEST_TIMEOUT_MS = 20000;
+const CONTACT_HINT = 'Ef þetta heldur áfram máttu hafa samband við Menningar- og þjónustusvið Reykjanesbæjar.';
+
+// Villa sem við vitum hvað þýðir og getum sagt notandanum á mannamáli.
+class SignupError extends Error {}
+
+// Skráningarþjónninn skilar JSON ({"result":"success"} / {"result":"error","error":"..."}).
+// Eldri útgáfur skiluðu textanum „Success“, þannig að við tökum það líka gott og gilt.
+const readServerResponse = (text: string): void => {
+  const trimmed = text.trim();
+
+  // HTML þýðir að Google sendi innskráningar- eða villusíðu í stað svars frá skriftunni
+  // (t.d. ef aðgangurinn er ekki stilltur á „Anyone“). Þá var skráningin EKKI vistuð.
+  if (trimmed.startsWith('<')) {
+    throw new SignupError(`Skráningarþjónninn svaraði óvænt og skráningin var ekki vistuð. Reyndu aftur eftir smá stund. ${CONTACT_HINT}`);
+  }
+
+  let parsed: { result?: string; error?: string } | null = null;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    // Ekki JSON — leyfum textasvari sem er ekki villa að fara í gegn.
+    if (/^error/i.test(trimmed)) {
+      throw new SignupError('Ekki tókst að vista skráninguna. Reyndu aftur.');
+    }
+    return;
+  }
+
+  if (parsed && parsed.result === 'error') {
+    console.error('Signup server error:', parsed.error);
+    if (parsed.error && /nafn vantar/i.test(parsed.error)) {
+      throw new SignupError('Nafn vantar. Skrifaðu fullt nafn og reyndu aftur.');
+    }
+    throw new SignupError(`Ekki tókst að vista skráninguna. Reyndu aftur eftir smá stund. ${CONTACT_HINT}`);
+  }
+};
+
+// Þýðir hvaða villu sem er yfir í skýr íslensk skilaboð.
+const friendlySignupError = (e: unknown): string => {
+  if (e instanceof SignupError) return e.message;
+
+  if (e instanceof DOMException && e.name === 'AbortError') {
+    return `Það tók of langan tíma að ná sambandi við skráningarþjóninn. Athugaðu nettenginguna og reyndu aftur. ${CONTACT_HINT}`;
+  }
+
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return 'Þú virðist vera án nettengingar. Tengstu netinu og reyndu aftur.';
+  }
+
+  // fetch kastar TypeError ("Failed to fetch") þegar ekkert svar berst: engin tenging,
+  // auglýsingavörn/vafraviðbót lokar á beiðnina, eða aðgangur skriftunnar er rangt stilltur.
+  if (e instanceof TypeError) {
+    return `Ekki náðist samband við skráningarþjóninn. Athugaðu nettenginguna, slökktu á auglýsingavörn ef hún er í gangi og reyndu aftur. ${CONTACT_HINT}`;
+  }
+
+  return `Ekki tókst að senda skráninguna. Reyndu aftur eftir smá stund. ${CONTACT_HINT}`;
+};
 
 const SignupModal: React.FC<{ movie: Movie; onClose: () => void }> = ({ movie, onClose }) => {
   const [fullName, setFullName] = useState('');
@@ -17,52 +76,43 @@ const SignupModal: React.FC<{ movie: Movie; onClose: () => void }> = ({ movie, o
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitting(true);
-    setError('');
+    if (isSubmitting) return;
 
-    const sheetUrl = localStorage.getItem('googleSheetUrl') || DEFAULT_SHEET_URL;
-
-    if (!sheetUrl) {
-      setError('Stjórnandi hefur ekki sett upp skráningu. Vinsamlegast hafið samband.');
-      setIsSubmitting(false);
+    const name = fullName.trim();
+    if (!name) {
+      setError('Skrifaðu fullt nafn til að skrá þig.');
       return;
     }
 
-    try {
-      // The server expects JSON, so we must stringify the payload
-      const bodyPayload = JSON.stringify({
-        name: fullName,
-        movie: movie.title
-      });
+    setIsSubmitting(true);
+    setError('');
 
-      const response = await fetch(sheetUrl, {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+    try {
+      const response = await fetch(SHEET_URL, {
         method: 'POST',
-        // explicit cors mode and follow redirect are important for GAS
+        // text/plain heldur beiðninni „einfaldri“ svo vafrinn sendi ekki preflight sem Apps Script svarar ekki
         mode: 'cors',
         redirect: 'follow',
-        headers: {
-          'Content-Type': 'text/plain;charset=utf-8',
-        },
-        body: bodyPayload,
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ name, movie: movie.title }),
+        signal: controller.signal,
       });
 
       if (!response.ok) {
-        throw new Error('Network response was not ok');
+        console.error('Signup HTTP error:', response.status, response.statusText);
+        throw new SignupError(`Skráningarþjónninn svaraði með villu (${response.status}). Reyndu aftur eftir smá stund. ${CONTACT_HINT}`);
       }
 
-      // Check the actual text response from the script
-      const result = await response.text();
-      // We accept 'Success' or a JSON response that isn't an error
-      if (result.includes('"result":"error"') || (result.startsWith('Error:'))) {
-         throw new Error(result);
-      }
-
+      readServerResponse(await response.text());
       setIsSubmitted(true);
-    } catch (e: any) {
-      console.error('Signup submission error:', e);
-      // Display the actual error message if available, which helps debugging GAS issues
-      setError(`Ekki tókst að senda skráningu: ${e.message || 'Villa í samskiptum'}`);
+    } catch (err) {
+      console.error('Signup submission error:', err);
+      setError(friendlySignupError(err));
     } finally {
+      window.clearTimeout(timeout);
       setIsSubmitting(false);
     }
   };

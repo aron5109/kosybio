@@ -1,10 +1,6 @@
 import React from 'react';
 
-interface FooterProps {
-  isAdmin: boolean;
-}
-
-const Footer: React.FC<FooterProps> = ({ isAdmin }) => {
+const Footer: React.FC = () => {
   return (
     <footer className="bg-neutral-100 dark:bg-neutral-900 border-t-2 border-red-500">
       <div className="container mx-auto px-4 py-8 text-center text-neutral-500 dark:text-neutral-400">
@@ -18,11 +14,6 @@ const Footer: React.FC<FooterProps> = ({ isAdmin }) => {
         <p className="text-xs mt-2">
           Þessi vefsíða er partur af Jólaþema Menningar- og þjónustusviðs.
         </p>
-        {isAdmin && (
-            <p className="text-xs mt-4 p-2 bg-red-500/20 text-red-500 border border-red-500">
-                Þú ert skráður inn sem stjórnandi.
-            </p>
-        )}
       </div>
     </footer>
   );
